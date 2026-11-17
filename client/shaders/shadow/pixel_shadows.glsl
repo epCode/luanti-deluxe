@@ -292,6 +292,33 @@ float psEntityMap(vec3 p, ivec3 light)
 	return 1.0;
 }
 
+// How much a surface point at p (normal n, may be zero) gets from the light
+// source node light, tracing towards target (the light or an open neighbor of
+// it): 0 if blocked, else how much the surface faces the target
+float psVisibility(vec3 p, vec3 n, ivec3 light, ivec3 target)
+{
+	vec3 d = vec3(target) + 0.5 - p;
+	float dist2 = max(dot(d, d), 1e-6);
+	float facing = 1.0;
+	if (n != vec3(0.0))
+		facing = clamp(dot(n, d) * inversesqrt(dist2) * 3.0 + 0.5, 0.0, 1.0);
+	if (facing <= 0.0)
+		return 0.0;
+	vec3 start = p;
+#ifdef POINT_SHADOW_OBJECT_RECEIVER
+	// Leave the entity's own voxels first
+	if (pointShadowEntityMode == 2.0)
+		start += d * min(0.35 * inversesqrt(dist2), 0.5);
+#endif
+	float vis = psTrace(start, target);
+	if (vis > 0.0 && pointShadowEntityMode == 1.0 &&
+			psBoxesBlock(p, vec3(target) + 0.5))
+		vis = 0.0;
+	if (vis > 0.0 && pointShadowEntityMode == 3.0)
+		vis = psEntityMap(p, light);
+	return facing * vis;
+}
+
 // How much of the block light at a surface point its light sources reach
 // directly, from 0 (all blocked) to 1.
 // pos: scene coordinates, normal: surface normal or zero
@@ -315,7 +342,7 @@ float getPointShadow(vec3 pos, vec3 normal)
 		int e = base + i;
 		uint v = psDecode(texelFetch(pointShadowVolume, ivec3(e % PS_TEX_WIDTH,
 				(e / PS_TEX_WIDTH) % PS_SIZE, PS_SIZE + e / (PS_TEX_WIDTH * PS_SIZE)), 0));
-		float level = float(v >> 24u);
+		float level = float((v >> 24u) & 63u);
 		if (level == 0.0)
 			break;
 		ivec3 light = ivec3(int(v & 255u), int((v >> 8u) & 255u), int((v >> 16u) & 255u));
@@ -326,30 +353,36 @@ float getPointShadow(vec3 pos, vec3 normal)
 			continue;
 		w *= w;
 		total += w;
-		float dist2 = dot(d, d);
-		if (dist2 < 0.36) {
-			// Inside the light source node (e.g. the torch itself)
+		bool area = (v >> 31u) != 0u;
+		if (dot(d, d) < 0.36 || (area && all(lessThan(abs(d), vec3(0.5))))) {
+			// Inside the light source node (e.g. the torch itself, or the
+			// surface of lava)
 			lit += w;
 			continue;
 		}
-		float facing = 1.0;
-		if (n != vec3(0.0))
-			facing = clamp(dot(n, d) * inversesqrt(dist2) * 3.0 + 0.5, 0.0, 1.0);
-		if (facing > 0.0) {
-			vec3 start = p;
-#ifdef POINT_SHADOW_OBJECT_RECEIVER
-			// Leave the entity's own voxels first
-			if (pointShadowEntityMode == 2.0)
-				start += d * min(0.35 * inversesqrt(dist2), 0.5);
-#endif
-			float vis = psTrace(start, light);
-			if (vis > 0.0 && pointShadowEntityMode == 1.0 &&
-					psBoxesBlock(p, vec3(light) + 0.5))
-				vis = 0.0;
-			if (vis > 0.0 && pointShadowEntityMode == 3.0)
-				vis = psEntityMap(p, light);
-			lit += w * facing * vis;
+		float vis = psVisibility(p, n, light, light);
+		if (vis < 1.0 && area) {
+			// Lava, glowstone etc. shine from their whole node, through each
+			// open side. The center of lava in a pit is below the ground
+			// around it, and the centers of a lava lake are below its
+			// surface, so also try the open neighbors on p's side.
+			for (int f = 0; f < 6; f++) {
+				ivec3 dir = ivec3(0);
+				dir[f / 2] = (f & 1) == 0 ? 1 : -1;
+				ivec3 side = light + dir;
+				if (dot(vec3(dir), -d) <= 0.0 ||
+						any(lessThan(side, ivec3(0))) ||
+						any(greaterThanEqual(side, ivec3(PS_SIZE))))
+					continue;
+				uvec2 mask = psMask(side);
+				if (mask.x == 0xFFFFFFFFu && mask.y == 0xFFFFFFFFu)
+					continue;
+				vis = max(vis, psVisibility(p, n, light, side));
+				if (vis >= 1.0)
+					break;
+			}
 		}
+		lit += w * vis;
 	}
 	return total > 0.0 ? mix(1.0, lit / total, fade) : 1.0;
 }

@@ -204,6 +204,20 @@ function mcl_armor.equip_on_use(itemstack, player, pointed_thing)
 	return mcl_armor.equip(itemstack, player, itemstack:get_count() == 1)
 end
 
+-- Untinted parts of leather armor (e.g. the Minecraft texture pack's laces),
+-- drawn on top of the dye color when the pack provides them.
+local leather_overlays = {}
+local function get_leather_overlay(texture)
+	if leather_overlays[texture] == nil then
+		local overlay = texture:gsub("%.png$", "_overlay.png")
+		local game = core.get_game_info()
+		leather_overlays[texture] = (mcl_util.file_exists(game.path .. "/textures/" .. overlay)
+			or mcl_util.file_exists(core.get_modpath("mcl_armor") .. "/textures/" .. overlay))
+			and "^" .. overlay or ""
+	end
+	return leather_overlays[texture]
+end
+
 local function get_armor_texture(textures, name, modname, itemname, itemstring)
 	local core_texture = textures[name] or modname .. "_" .. itemname .. ".png"
 	if type(core_texture) == "function" then return core_texture end
@@ -222,6 +236,7 @@ local function get_armor_texture(textures, name, modname, itemname, itemstring)
 
 		if color ~= "" and color ~= nil then
 			core_armor_texture = core_armor_texture:gsub("_leather.png$", "_leather_desat.png").."^[multiply:"..color
+				..get_leather_overlay(core_armor_texture)
 		end
 
 		if mcl_enchanting.is_enchanted(itemstack:get_name()) then -- working with the original stack to know wether to apply enchanting overlay or not

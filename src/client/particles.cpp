@@ -156,12 +156,16 @@ void Particle::step(float dtime, ClientEnvironment *env)
 
 	if (m_p.animation.type != TAT_NONE) {
 		m_animation_time += dtime;
-		int frame_length_i = 0;
+		int frame_count = 1;
 		m_p.animation.determineParams(
 				m_texture.ref->getSize(),
-				NULL, &frame_length_i, NULL);
-		float frame_length = frame_length_i / 1000.0;
-		while (m_animation_time > frame_length) {
+				&frame_count, NULL, NULL);
+		// Not rounded to whole milliseconds like determineParams() does, so
+		// that short animations synchronized to the particle's life stay in step
+		float frame_length = m_p.animation.type == TAT_VERTICAL_FRAMES ?
+				m_p.animation.vertical_frames.length / std::max(frame_count, 1) :
+				m_p.animation.sheet_2d.frame_length;
+		while (frame_length > 0 && m_animation_time > frame_length) {
 			m_animation_frame++;
 			m_animation_time -= frame_length;
 		}
@@ -543,18 +547,19 @@ void ParticleSpawner::spawnParticle(ClientEnvironment *env, float radius,
 	// synchronize animation length with particle life if desired
 	if (pp.animation.type != TAT_NONE) {
 		// FIXME: this should be moved into a TileAnimationParams class method
+		// The animation runs slightly longer than the particle so that the
+		// first frame does not flicker back on just before the particle dies,
+		// while short-lived particles still reach their last frame.
 		if (pp.animation.type == TAT_VERTICAL_FRAMES &&
 			pp.animation.vertical_frames.length < 0) {
 			auto& a = pp.animation.vertical_frames;
-			// we add a tiny extra value to prevent the first frame
-			// from flickering back on just before the particle dies
-			a.length = (pp.expirationtime / -a.length) + 0.1;
+			a.length = pp.expirationtime / -a.length * 1.02f;
 		} else if (pp.animation.type == TAT_SHEET_2D &&
 				   pp.animation.sheet_2d.frame_length < 0) {
 			auto& a = pp.animation.sheet_2d;
 			auto frames = a.frames_w * a.frames_h;
-			auto runtime = (pp.expirationtime / -a.frame_length) + 0.1;
-			pp.animation.sheet_2d.frame_length = frames / runtime;
+			auto runtime = pp.expirationtime / -a.frame_length * 1.02f;
+			a.frame_length = runtime / frames;
 		}
 	}
 

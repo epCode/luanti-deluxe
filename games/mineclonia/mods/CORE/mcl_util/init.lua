@@ -33,5 +33,6 @@ core.register_async_dofile (modpath .. "/shape.lua")
 dofile (modpath .. "/spatialindex.lua")
 dofile (modpath .. "/control.lua")
 dofile (modpath .. "/hand.lua")
+dofile (modpath .. "/particles.lua")
 -- 'Unicode full' implementation of case-folding
 dofile(modpath.."/casefold.lua")

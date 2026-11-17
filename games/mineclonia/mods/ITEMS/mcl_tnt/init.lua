@@ -38,14 +38,18 @@ end
 ---
 ---Intended to be called every step.
 function mcl_tnt.smoke_step(pos)
+	-- SmokeParticle: lifetime 8 / (rand * 0.8 + 0.2) ticks, friction 0.96,
+	-- rising with gravity -0.1
 	core.add_particle({
 		pos                = vector.offset(pos, 0, 0.5, 0),
-		velocity           = vector.new(math.random() * 0.2 - 0.1, 1.0 + math.random(), math.random() * 0.2 - 0.1),
-		acceleration       = vector.new(0, -0.1, 0),
-		expirationtime     = 0.15 + math.random() * 0.25,
-		size               = 1.0 + math.random(),
-		collisiondetection = false,
-		texture            = "mcl_particles_smoke.png"
+		velocity           = vector.new(math.random() * 0.6 - 0.3, math.random() * 0.6 - 0.1, math.random() * 0.6 - 0.3),
+		acceleration       = vector.new(0, 1.6, 0),
+		drag               = vector.new(0.82, 0.82, 0.82),
+		expirationtime     = 0.4 / (math.random() * 0.8 + 0.2),
+		size               = 1.5 + math.random() * 1.5,
+		collisiondetection = true,
+		texture            = mcl_util.random_smoke_texture(mcl_util.smoke_textures),
+		animation          = mcl_util.smoke_animation,
 	})
 end
 

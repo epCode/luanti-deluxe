@@ -271,6 +271,19 @@ void TestCollision::testCollisionMoveSimple(IGameDef *gamedef)
 		UASSERTEQ(v3s16, ci.node_p, v3s16(0, 0, 0));
 	}
 
+	/* barely above ground, slowly rising against gravity (e.g. swimming) */
+	// The average speed turns from downwards to upwards on the way to the
+	// ground, which must not place the box below the ground node.
+	pos   = fpos(0, 0.50001f, 0);
+	speed = fpos(0, 0.005f, 0);
+	accel = fpos(0, -1.8f, 0);
+	res = collide(0.0094f);
+
+	UASSERTEQ_V3F(pos, fpos(0, 0.5f, 0));
+	UASSERTEQ_F(speed.Y, 0.0f);
+	UASSERT(res.collides);
+	UASSERT(res.touching_ground);
+
 	/* falling on ground */
 	pos   = fpos(0, 1.2345f, 0);
 	speed = fpos(0, -3.f, 0);

@@ -105,29 +105,125 @@ local function compute_sphere_rays(radius)
 	return rays
 end
 
--- Add particles from explosion
+-- HugeExplosionParticle: explosion.png (4x4 frames) played once over 6-9
+-- ticks, fullbright, grey rand * 0.6 + 0.4
+local EXPLOSION_ANIMATION = {
+	type = "sheet_2d",
+	frames_w = 4,
+	frames_h = 4,
+	frame_length = -1,
+}
+local EXPLOSION_TEXTURES = {
+	"mcl_particles_explosion.png^[multiply:#787878",
+	"mcl_particles_explosion.png^[multiply:#9e9e9e",
+	"mcl_particles_explosion.png^[multiply:#c5c5c5",
+	"mcl_particles_explosion.png^[multiply:#ececec",
+}
+
+-- Spawns `amount` explosion particles over `time` seconds, up to `spread`
+-- nodes from pos on each axis. `size` is a particle size or range (MC quad
+-- size 2 * (1 - xa * 0.5), so 40 for xa = 0 down to 20 for xa = 1).
+local function explosion_particles(pos, amount, time, spread, size)
+	core.add_particlespawner({
+		amount = amount,
+		time = time,
+		pos = {min = vector.offset(pos, -spread, -spread, -spread),
+			max = vector.offset(pos, spread, spread, spread)},
+		exptime = {min = 0.3, max = 0.45},
+		size = size,
+		glow = 15,
+		texpool = EXPLOSION_TEXTURES,
+		animation = EXPLOSION_ANIMATION,
+	})
+end
+
+-- ClientExplosionTracker: poof and smoke in the air of the blast sphere, at
+-- cbrt(random) * radius from the centre (poof at half that distance), moving
+-- outwards at 0.5 / (d / radius + 0.1) * rand * rand + 0.3 blocks per tick.
+-- One spawner per shell of the sphere, with particle counts by shell volume
+-- (half poof, half smoke). Speed comes from the shell's middle distance; the
+-- innermost shell starts a little off the centre to keep it finite.
+local SHELLS = {0, 0.5, 0.7, 0.85, 1}
+
+local function block_particles(pos, radius, count)
+	for i = 1, #SHELLS - 1 do
+		local a, b = SHELLS[i], SHELLS[i + 1]
+		local n = math.floor(count * (b ^ 3 - a ^ 3) / 2 + 0.5)
+		a = math.max(a, 0.15)
+		local u = (a + b) / 2
+		local d = u * radius
+		local speed_min = 0.3 * 20
+		local speed_max = (0.5 / (u + 0.1) + 0.3) * 20
+		if n > 0 then
+			-- SmokeParticle: friction 0.96, gravity -0.1, 8 / (rand * 0.8 + 0.2) ticks
+			core.add_particlespawner({
+				amount = n,
+				time = 0.05,
+				pos = pos,
+				radius = {min = a * radius, max = b * radius},
+				attract = {
+					kind = "point",
+					origin = pos,
+					strength = {min = -speed_min / d, max = -speed_max / d, bias = 2},
+					die_on_contact = false,
+				},
+				acc = vector.new(0, 1.6, 0),
+				drag = vector.new(0.82, 0.82, 0.82),
+				exptime = {min = 0.4, max = 2, bias = 1},
+				size = {min = 1.5, max = 3},
+				collisiondetection = true,
+				texpool = mcl_util.smoke_textures,
+				animation = mcl_util.smoke_animation,
+			})
+			-- ExplodeParticle (poof): friction 0.9, gravity -0.1,
+			-- 16 / (rand * 0.8 + 0.2) + 2 ticks, 0.1 * (rand * rand * 6 + 1) quad
+			core.add_particlespawner({
+				amount = n,
+				time = 0.05,
+				pos = pos,
+				radius = {min = a * radius / 2, max = b * radius / 2},
+				attract = {
+					kind = "point",
+					origin = pos,
+					strength = {min = -speed_min / (d / 2), max = -speed_max / (d / 2), bias = 2},
+					die_on_contact = false,
+				},
+				acc = vector.new(0, 1.6, 0),
+				drag = vector.new(2.1, 2.1, 2.1),
+				exptime = {min = 0.9, max = 4.1, bias = 1},
+				size = {min = 2, max = 14, bias = 2},
+				collisiondetection = true,
+				texpool = mcl_util.poof_textures,
+				animation = mcl_util.smoke_animation,
+			})
+		end
+	end
+end
+
+-- Add particles from explosion, like Minecraft 26.3: one explosion particle
+-- for small explosions, else an emitter that spawns 6 of them per tick for 8
+-- ticks within 4 blocks, plus poof and smoke throughout the blast.
 --
 -- Parameters:
 -- pos - The position of the explosion
--- radius - The radius of the explosion
-local function add_particles(pos, radius)
-	core.add_particlespawner({
-		amount = 64,
-		time = 0.125,
-		minpos = pos,
-		maxpos = pos,
-		minvel = vector.new(-radius, -radius, -radius),
-		maxvel = vector.new(radius, radius, radius),
-		minacc = vector.zero(),
-		maxacc = vector.zero(),
-		minexptime = 0.5,
-		maxexptime = 1.0,
-		minsize = radius * 0.5,
-		maxsize = radius * 1.0,
-		texture = "mcl_particles_smoke.png",
-	})
+-- radius - The radius (power) of the explosion
+-- small - Spawn a single explosion particle (MC: radius < 2 or the explosion
+--         does not affect blocks)
+-- block_count - Number of positions the blast reaches; spawns
+--               min(block_count, 512) poof and smoke particles (default: none)
+local function add_particles(pos, radius, small, block_count)
+	if small then
+		explosion_particles(pos, 1, 0.05, 0, 20)
+	else
+		-- quad size 2 * (1 - age / 8 * 0.5)
+		explosion_particles(pos, 48, 0.4, 2.8, {min = 22.5, max = 40})
+	end
+	if block_count and block_count > 0 then
+		block_particles(pos, radius, math.min(block_count, 512))
+	end
 end
 mcl_explosions.add_particles = add_particles
+mcl_explosions.explosion_particles = explosion_particles
 
 -- Traces the rays of an explosion, and updates the environment.
 --
@@ -174,6 +270,9 @@ local function trace_explode(pos, strength, raydirs, radius, info, direct, sourc
 	}]]
 	local data = vm:get_data()
 	local destroy = {}
+	-- Positions the rays reach, air included (ServerExplosion's toBlow)
+	local reached = {}
+	local reached_count = 0
 
 	local drop_chance = info.drop_chance
 	local fire = info.fire
@@ -215,6 +314,11 @@ local function trace_explode(pos, strength, raydirs, radius, info, direct, sourc
 
 				if rstr <= 0 then
 					break
+				end
+
+				if not reached[hash] then
+					reached[hash] = true
+					reached_count = reached_count + 1
 				end
 
 				if cid ~= core.CONTENT_AIR then
@@ -380,6 +484,8 @@ local function trace_explode(pos, strength, raydirs, radius, info, direct, sourc
 	-- Log explosion
 	core.log("action", "Explosion at " .. core.pos_to_string(pos) .. " with strength " .. strength .. " and radius " ..
 		radius)
+
+	return reached_count
 end
 
 -- Create an explosion with strength at pos.
@@ -442,10 +548,15 @@ function mcl_explosions.explode(pos, strength, info, direct, source)
 		})
 	end
 
-	trace_explode(pos, strength, shape, radius, info, direct, source)
+	local block_count = trace_explode(pos, strength, shape, radius, info, direct, source)
 
 	if info.particles then
-		add_particles(pos, radius)
+		local griefing = info.griefing and core.settings:get_bool("mcl_explosions_griefing", true)
+		if not griefing then
+			-- No rays were traced: the positions within reach in the air
+			block_count = math.floor(4 / 3 * math.pi * (0.95 * strength) ^ 3)
+		end
+		add_particles(pos, strength, strength < 2 or not griefing, block_count)
 	end
 	if info.sound then
 		core.sound_play("tnt_explode", {

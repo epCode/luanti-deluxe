@@ -511,10 +511,17 @@ function horse:extra_textures (cstring)
 	if not armor:is_empty ()
 		and core.get_item_group (armor_name, "horse_armor") > 0 then
 		if cstring then
+			local image = core.registered_items[armor_name]._horse_overlay_image
+			-- Untinted parts drawn over the dye, when the texture pack has them.
+			local overlay = image:gsub("%.png$", "_overlay.png")
+			if not mcl_util.file_exists(core.get_game_info().path .. "/textures/" .. overlay) then
+				overlay = nil
+			end
 			textures[2] = base
 				.. "^("
-				.. core.registered_items[armor_name]._horse_overlay_image:gsub(".png$", "_desat.png")
+				.. image:gsub("%.png$", "_desat.png")
 				.. "^[multiply:" .. cstring .. ")"
+				.. (overlay and "^" .. overlay or "")
 		else
 			textures[2] = base .. "^"
 				.. core.registered_items[armor_name]._horse_overlay_image

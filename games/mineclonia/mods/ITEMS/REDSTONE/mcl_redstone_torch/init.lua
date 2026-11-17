@@ -156,11 +156,16 @@ local function make_behaviour(block, lit)
 						-- LevelEvent 1502: redstone torch burnout
 						core.sound_play("fire_extinguish_flame", {pos = pos, gain = 0.5, max_hear_distance = 16}, true)
 						core.add_particlespawner({
-							amount = 5, time = 0.1,
-							minpos = vector.offset(pos, -0.25, 0.1, -0.25), maxpos = vector.offset(pos, 0.25, 0.3, 0.25),
-							minvel = vector.new(0, 0.2, 0), maxvel = vector.new(0, 0.4, 0),
-							minexptime = 0.5, maxexptime = 1, minsize = 1, maxsize = 2,
-							texture = "mcl_particles_smoke.png",
+							amount = 5, time = 0.05,
+							pos = {min = vector.offset(pos, -0.3, -0.3, -0.3), max = vector.offset(pos, 0.3, 0.3, 0.3)},
+							vel = {min = vector.new(-0.3, -0.1, -0.3), max = vector.new(0.3, 0.5, 0.3)},
+							acc = vector.new(0, 1.6, 0),
+							drag = vector.new(0.82, 0.82, 0.82),
+							exptime = {min = 0.4, max = 2, bias = 1},
+							size = {min = 1.5, max = 3},
+							collisiondetection = true,
+							texpool = mcl_util.smoke_textures,
+							animation = mcl_util.smoke_animation,
 						})
 						mcl_redstone.schedule_tick(pos, mcl_redstone.block_id(get_node(pos).name), RESTART_DELAY)
 					end

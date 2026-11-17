@@ -1040,7 +1040,8 @@ function shulker_bullet:check_hit (self_pos, moveresult, v, dtime)
 				pos = self_pos, gain = 1.0,
 				max_hear_distance = 16,
 			}, true)
-			mcl_explosions.add_particles (self_pos, 2)
+			-- ShulkerBullet.onHitBlock: 2 explosion particles
+			mcl_explosions.explosion_particles (self_pos, 2, 0.05, 0.2, 40)
 			self.object:remove ()
 			return true
 		end

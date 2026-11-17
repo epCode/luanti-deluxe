@@ -631,6 +631,73 @@ local function teleport_objs_in_portal(pos)
 	end
 end
 
+-- The portal screen effect (LocalPlayer.handlePortalTransitionEffect, Java
+-- Edition 26.3): the intensity rises by 0.0125 per tick while the player is
+-- inside a portal and falls by 0.05 per tick after, warping the view and
+-- fading in the portal texture over the screen with a client shader.
+local portal_shader = (function()
+	local f = io.open(modpath .. "/shaders/portal_fragment.glsl")
+	local src = f:read("*a")
+	f:close()
+	return src
+end)()
+local portal_effect = {}
+
+-- Whether the player's box touches a portal node (at the feet or the eyes)
+local function player_in_portal(player)
+	local pos = player:get_pos()
+	for _, dy in ipairs({0.1, 1.6}) do
+		if core.get_node(vector.round(vector.offset(pos, 0, dy, 0))).name
+				== "mcl_portals:portal" then
+			return true
+		end
+	end
+	return false
+end
+
+local function set_portal_effect(player, intensity)
+	if intensity <= 0 then
+		portal_effect[player] = nil
+		player:remove_shader("mcl_portals:portal")
+		return
+	end
+	portal_effect[player] = intensity
+	if not player:set_shader_uniforms("mcl_portals:portal", {portalIntensity = intensity}) then
+		player:set_shader("mcl_portals:portal", {
+			fragment = portal_shader,
+			order = 20,
+			textures = {"mcl_portals_portal.png"},
+			uniforms = {
+				portalIntensity = intensity,
+				-- mcl_portals_portal.png and the node's animation
+				portalFrames = 32,
+				portalFrameSize = 16,
+				portalAnimLength = 1.25,
+			},
+		})
+	end
+end
+
+core.register_globalstep(function(dtime)
+	local ticks = dtime * 20
+	for _, player in ipairs(core.get_connected_players()) do
+		local old = portal_effect[player] or 0
+		local new = old
+		if player_in_portal(player) then
+			new = math.min(1, old + 0.0125 * ticks)
+		elseif old > 0 then
+			new = math.max(0, old - 0.05 * ticks)
+		end
+		if new ~= old then
+			set_portal_effect(player, new)
+		end
+	end
+end)
+
+core.register_on_leaveplayer(function(player)
+	portal_effect[player] = nil
+end)
+
 local function emit_portal_particles(pos, node)
 	local param2 = node.param2
 	local direction = math.random(0, 1)
@@ -776,7 +843,7 @@ core.register_node("mcl_portals:portal", {
 	is_ground_content = false,
 	drop = "",
 	light_source = 11,
-	post_effect_color = {a = 180, r = 51, g = 7, b = 89},
+	-- No post_effect_color: the portal overlay is the client shader above
 	node_box = {
 		type = "fixed",
 		fixed = {

@@ -46,3 +46,17 @@ other hand only if the main hand item does nothing.
 
 ### `mcl_util.swing_hand(player, def)`
   Swings the hand (`ObjectRef:swing_hand`), e.g. `{hand = "offhand"}`.
+
+## Smoke particles
+
+Minecraft's smoke, large smoke and poof particles shrink through the
+`generic_7` .. `generic_0` sprites over their life.
+
+### `mcl_util.smoke_animation`
+  Particle `animation` that plays `mcl_particles_smoke_anim.png` once over the
+  particle's life.
+
+### `mcl_util.smoke_textures` / `mcl_util.poof_textures`
+  Lists of tinted smoke textures: dark grey (smoke, large smoke) and light grey
+  (poof). Use them as a particlespawner `texpool`, or pick one for
+  `core.add_particle` with `mcl_util.random_smoke_texture(textures)`.

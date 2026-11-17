@@ -162,9 +162,11 @@ private:
 	struct Light {
 		v3s16 pos; // absolute node position
 		u8 level;
+		// Shines from its whole node (lava, glowstone), not just the center
+		bool area;
 		bool operator==(const Light &other) const
 		{
-			return pos == other.pos && level == other.level;
+			return pos == other.pos && level == other.level && area == other.area;
 		}
 	};
 
@@ -186,6 +188,7 @@ private:
 		u8 kind = 0;
 		bool connected = false;
 		u8 light = 0;
+		bool area_light = false;
 		u64 mask = 0;
 	};
 

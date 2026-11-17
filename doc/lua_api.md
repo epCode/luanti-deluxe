@@ -12940,6 +12940,7 @@ will be ignored.
     -- v5.6.0 and later: set length to -1 to synchronize the length
     -- of the animation with the expiration time of individual particles.
     -- (-2 causes the animation to be played twice, and so on)
+    -- For "sheet_2d", set frame_length to -1 the same way.
 
     glow = 0,
     -- Optional, specify particle self-luminescence in darkness.

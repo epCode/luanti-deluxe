@@ -543,6 +543,11 @@ CollisionMoveResult collisionMoveSimple(Environment *env, IGameDef *gamedef,
 		// Get bounce multiplier
 		float bounce = -(float)nearest_info.bouncy / 100.0f;
 
+		// The speed that found this collision, which tells the side of the static box.
+		// `aspeed_f` is updated below and may change its sign for small speeds against
+		// the acceleration (e.g. swimming), which would place the box on the far side.
+		const v3f collision_speed_f = aspeed_f;
+
 		// Move to the point of collision and reduce dtime by nearest_dtime
 		if (nearest_dtime < 0) {
 			// This largely means an "instant" collision, e.g., intersecting with the floor.
@@ -568,18 +573,18 @@ CollisionMoveResult collisionMoveSimple(Environment *env, IGameDef *gamedef,
 			// Special case: Handle stairs
 			nearest_info.is_step_up = true;
 		} else if (nearest_collided == COLLISION_AXIS_X) {
-			collide_with<&v3f::X>(box_0, cbox, pos_f, speed_f, &accel_f, aspeed_f, bounce);
+			collide_with<&v3f::X>(box_0, cbox, pos_f, speed_f, &accel_f, collision_speed_f, bounce);
 		} else if (nearest_collided == COLLISION_AXIS_Y) {
-			collide_with<&v3f::Y>(box_0, cbox, pos_f, speed_f, &accel_f, aspeed_f, bounce);
+			collide_with<&v3f::Y>(box_0, cbox, pos_f, speed_f, &accel_f, collision_speed_f, bounce);
 
-			if (accel_f.Y == 0 && aspeed_f.Y < 0.0f) {
+			if (accel_f.Y == 0 && collision_speed_f.Y < 0.0f) {
 				// Collided with ground. Update relevant variables.
 				result.touching_ground = true;
 				result.standing_on_object = nearest_info.isObject();
 			}
 		} else {
 			assert(nearest_collided == COLLISION_AXIS_Z);
-			collide_with<&v3f::Z>(box_0, cbox, pos_f, speed_f, &accel_f, aspeed_f, bounce);
+			collide_with<&v3f::Z>(box_0, cbox, pos_f, speed_f, &accel_f, collision_speed_f, bounce);
 		}
 
 		if (!nearest_info.is_unloaded && !step_up) {

@@ -262,6 +262,21 @@ const PointLightShadows::ContentInfo &PointLightShadows::getContentInfo(content_
 		// Glass, liquids, plants, torches etc. let the light through
 		break;
 	}
+	switch (f.drawtype) {
+	case NDT_NORMAL:
+	case NDT_ALLFACES:
+	case NDT_ALLFACES_OPTIONAL:
+	case NDT_PLANTLIKE_ROOTED:
+	case NDT_LIQUID:
+	case NDT_FLOWINGLIQUID:
+	case NDT_GLASSLIKE:
+	case NDT_GLASSLIKE_FRAMED:
+	case NDT_GLASSLIKE_FRAMED_OPTIONAL:
+		info.area_light = info.light > 0;
+		break;
+	default:
+		break;
+	}
 	return info;
 }
 
@@ -335,7 +350,7 @@ void PointLightShadows::fillSlot(Slot &slot, v3s16 blockpos, v3s16 slot_index)
 			const ContentInfo &info = getContentInfo(c);
 			const v3s16 p = base + v3s16(x, y, z);
 			if (info.light > 0)
-				lights.push_back({p, info.light});
+				lights.push_back({p, info.light, info.area_light});
 
 			const u64 mask = info.kind == 2 ? getBoxMask(n, p, info) : info.mask;
 			if (mask == 0)
@@ -470,7 +485,10 @@ void PointLightShadows::rebuildLightLists()
 					std::max<s16>(p.Y - r, 0) / CELL, std::max<s16>(p.Z - r, 0) / CELL);
 			const v3s16 cmax(std::min<s16>(p.X + r, SIZE - 1) / CELL,
 					std::min<s16>(p.Y + r, SIZE - 1) / CELL, std::min<s16>(p.Z + r, SIZE - 1) / CELL);
-			const u32 value = (u32)p.X | (u32)p.Y << 8 | (u32)p.Z << 16 | (u32)l.level << 24;
+			// Level in bits 24-29, area light flag in bit 31
+			static_assert(LIGHT_LIMIT < 64);
+			const u32 value = (u32)p.X | (u32)p.Y << 8 | (u32)p.Z << 16 |
+					(u32)l.level << 24 | (u32)l.area << 31;
 
 			for (s16 cy = cmin.Y; cy <= cmax.Y; cy++)
 			for (s16 cz = cmin.Z; cz <= cmax.Z; cz++)

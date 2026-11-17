@@ -40,14 +40,19 @@ local LAVA_FLOW = {
 -- Minecraft's lava "fizz" (level event 1501)
 local function lava_fizz(pos)
 	core.sound_play("fire_extinguish_flame", {pos = pos, gain = 0.2, max_hear_distance = 16}, true)
+	-- 8 large_smoke: SmokeParticle at scale 2.5
 	core.add_particlespawner({
 		amount = 8,
-		time = 0.1,
-		pos = {min = vector.offset(pos, -0.5, 0.5, -0.5), max = vector.offset(pos, 0.5, 0.6, 0.5)},
-		vel = {min = vector.new(-0.05, 0.2, -0.05), max = vector.new(0.05, 0.6, 0.05)},
-		exptime = {min = 0.8, max = 1.6},
-		size = {min = 3, max = 4},
-		texture = "mcl_particles_smoke.png",
+		time = 0.05,
+		pos = {min = vector.offset(pos, -0.5, 0.7, -0.5), max = vector.offset(pos, 0.5, 0.7, 0.5)},
+		vel = {min = vector.new(-0.3, -0.1, -0.3), max = vector.new(0.3, 0.5, 0.3)},
+		acc = vector.new(0, 1.6, 0),
+		drag = vector.new(0.82, 0.82, 0.82),
+		exptime = {min = 1, max = 5, bias = 1},
+		size = {min = 3.75, max = 7.5},
+		collisiondetection = true,
+		texpool = mcl_util.smoke_textures,
+		animation = mcl_util.smoke_animation,
 	})
 end
 mcl_core.lava_fizz = lava_fizz
